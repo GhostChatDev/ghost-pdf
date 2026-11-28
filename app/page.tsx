@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/
 import { extractPageText } from "../lib/pdf-text";
 
 type ChatLine = { role: "user" | "assistant"; text: string };
+type Mode = "read" | "design" | "draw";
 
 export default function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -21,6 +22,7 @@ export default function Home() {
   const [asking, setAsking] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
+  const [mode, setMode] = useState<Mode>("read");
   const renderTaskRef = useRef<RenderTask | null>(null);
   const renderGenerationRef = useRef(0);
   const textGenerationRef = useRef(0);
