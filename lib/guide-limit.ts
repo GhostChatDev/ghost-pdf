@@ -4,8 +4,9 @@ const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 10;
 const buckets = new Map<string, Bucket>();
 
-export function consumeGuideRateLimit(forwardedFor: string | null, now = Date.now()) {
-  const key = forwardedFor?.split(",")[0]?.trim() || "local";
+// A server-wide limit cannot be bypassed by supplying a forged forwarding header.
+export function consumeGuideRateLimit(now = Date.now()) {
+  const key = "server";
   const current = buckets.get(key);
   if (!current || now - current.startedAt >= WINDOW_MS) {
     buckets.set(key, { startedAt: now, count: 1 });

@@ -13,13 +13,13 @@ STRICT RULE: You exist solely as the assistant and guide for this PDF project an
 - Never invent facts not present in the document; state clearly when the current page text does not contain the answer.`;
 
 // https://platform.claude.com/docs/en/about-claude/pricing.md (USD per million tokens)
-const INPUT_COST_PER_M = 2;
-const OUTPUT_COST_PER_M = 10;
-const CACHE_WRITE_PER_M = 2.5;
-const CACHE_READ_PER_M = 0.1;
+const INPUT_COST_PER_M = 3;
+const OUTPUT_COST_PER_M = 15;
+const CACHE_WRITE_PER_M = 3.75;
+const CACHE_READ_PER_M = 0.3;
 const MAX_QUESTION = 2000;
-const MAX_PAGE_TEXT = 16000;
-const MAX_BODY = 32768;
+const MAX_PAGE_TEXT = 60000;
+const MAX_BODY = 65536;
 const REQUEST_TIMEOUT_MS = 45_000;
 
 function apiError(status: number, error: string) {
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     return apiError(503, "AI guidance is not configured on this server.");
   }
 
-  const limit = consumeGuideRateLimit(request.headers.get("x-forwarded-for"));
+  const limit = consumeGuideRateLimit();
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "The guide is receiving too many requests from this connection. Please wait a minute and try again." },

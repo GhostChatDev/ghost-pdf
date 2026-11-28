@@ -7,7 +7,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
     messages = { create: vi.fn() };
   },
 }));
-vi.mock("../lib/guide-limit", () => ({ consumeGuideRateLimit: vi.fn(() => true) }));
+vi.mock("../lib/guide-limit", () => ({ consumeGuideRateLimit: vi.fn(() => ({ allowed: true, retryAfter: 0 })) }));
 
 function request(body: unknown, includeLength = true): Request {
   const json = JSON.stringify(body);

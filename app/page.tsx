@@ -121,7 +121,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/guide", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: prompt, pageText, documentName: fileName || undefined }),
+        body: JSON.stringify({ question: prompt, pageNumber, pageText, documentName: fileName || undefined }),
       });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("The AI guide is not available yet. Please try again when it is configured.");
@@ -196,7 +196,7 @@ export default function Home() {
           {chat.map((line, index) => <article key={`${index}-${line.role}`} className={`message ${line.role}`}><span className="message-name">{line.role === "user" ? "You" : "Ghost guide"}</span><p>{line.text}</p></article>)}
           {asking && <div className="message assistant" role="status"><span className="message-name">Ghost guide</span><p>Thinking about your page…</p></div>}
         </div>
-        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={1000}/><div className="ask-bottom"><span>Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking}>{asking ? "Sending…" : "Ask guide ↗"}</button></div></form>
+        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={2000}/><div className="ask-bottom"><span>Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking}>{asking ? "Sending…" : "Ask guide ↗"}</button></div></form>
         <div className="guide-disclaimer">The guide can make mistakes. Check important details against the original PDF.</div>
       </aside>}
     </div>
