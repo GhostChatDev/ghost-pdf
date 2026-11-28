@@ -107,7 +107,7 @@ export default function Home() {
     setError(""); setLoading(true); setChat([]);
     try {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdf.worker.min.mjs`;
       const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
       setPdf(doc); setPageNumber(1); setFileName(file.name);
     } catch (cause) {
