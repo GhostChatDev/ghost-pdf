@@ -1,11 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
-import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist/types/src/display/api";
-
-(pdfjs as unknown as { GlobalWorkerOptions: { workerSrc: string } }).GlobalWorkerOptions.workerSrc =
-  `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
 
 type ChatLine = { role: "user" | "assistant"; text: string };
 
@@ -46,7 +42,7 @@ export default function Home() {
       canvas.height = Math.floor(viewport.height * ratio);
       canvas.style.width = `${viewport.width}px`;
       canvas.style.height = `${viewport.height}px`;
-      await pdfPage.render({ canvasContext: context, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined }).promise;
+      await pdfPage.render({ canvas, canvasContext: context, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined }).promise;
       const content = await pdfPage.getTextContent();
       setPageText(content.items.map((item) => "str" in item ? item.str : "").join(" ").slice(0, 12000));
     } catch (cause) {
@@ -59,6 +55,8 @@ export default function Home() {
     if (!file) return;
     setError(""); setLoading(true); setChat([]);
     try {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
       const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
       setPdf(doc); setPageNumber(1); setFileName(file.name);
     } catch (cause) {
