@@ -175,7 +175,7 @@ export default function Home() {
         <div className="panel-heading"><span>Pages</span><span className="count">{pdf ? String(pageNumber).padStart(2, "0") : "—"}</span></div>
         {pdf ? <button className="page-tile selected" onClick={() => setPageNumber(pageNumber)} aria-label={`Current page ${pageNumber}`}><span className="page-thumbnail"><span className="thumb-line wide"/><span className="thumb-line"/><span className="thumb-line"/><span className="thumb-art"/></span><span className="page-caption">Page {pageNumber} of {pdf.numPages}</span></button>
           : <div className="empty-pages"><span className="paper-icon" aria-hidden="true">▤</span><p>Your pages will appear here.</p><label className="text-link">Choose a PDF<input type="file" accept="application/pdf,.pdf" onChange={openPdf}/></label></div>}
-        <div className="privacy-note"><strong>Private by design</strong><p>Your PDF is rendered on your device. Only the current page's extracted text and your question are sent when you ask the guide.</p></div>
+        <div className="privacy-note"><p>Your PDF is rendered on your device. Only this page's text and your question are sent when you ask the guide.</p></div>
       </aside>
       <section className="reader" aria-label="PDF reader">
         <div className="toolbar">
