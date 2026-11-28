@@ -1,10 +1,7 @@
 // Runs `next build`. For the static GitHub Pages copy (no server), the server-only
 // app/api folder is moved aside during the build and always put back afterwards.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, renameSync } from "node:fs";
-
-// Ship the real PDF.js browser worker (from the installed package) as a local file.
-copyFileSync("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs", "public/pdf.worker.min.mjs");
+import { existsSync, renameSync } from "node:fs";
 
 const staticSite = process.env.GITHUB_WORKFLOW === "Ghost Pages" || process.env.STATIC_EXPORT === "1";
 const api = "app/api";
