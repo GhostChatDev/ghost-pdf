@@ -1,9 +1,8 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { consumeGuideRateLimit } from "../../../lib/guide-limit";
-import { COOKIE_NAME, DAILY_QUESTIONS, readClientId, secondsUntilReset } from "../../../lib/guide-daily";
-import { PRICE_TENTH_CENTS, complete, release, reserve } from "../../../lib/guide-store";
-import { debit, getAccount, type Account } from "../../../lib/guide-account";
+import { COOKIE_NAME, DAILY_QUESTIONS, consumeDailyQuota, readClientId, refundDailyQuota, secondsUntilReset } from "../../../lib/guide-daily";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -77,27 +76,16 @@ export async function POST(request: Request) {
     }
     return response;
   };
-  const requestId = crypto.randomUUID();
-  const refuse = (status: number, payload: Record<string, unknown>, headers: Record<string, string> = {}) =>
-    withCookie(NextResponse.json(payload, { status, headers: { "Cache-Control": "no-store", ...headers } }));
-
-  // Fail closed: if the account service or the database cannot be reached, no question goes to the AI.
-  let account: Account | null;
-  try { account = await getAccount(request); } catch { return refuse(503, { error: "Sign-in could not be checked right now. Please try again in a moment." }); }
-  let slot;
-  try { slot = await reserve(requestId, clientId, account?.id ?? null); } catch { return refuse(503, { error: "The guide could not check its question limit right now. Please try again in a moment." }); }
-  if (!slot.ok) {
-    if (slot.reason === "signin") return refuse(401, { error: "Your free question is used. Sign in with Ghost Chat to ask more, 0.4 cents a question.", needsSignIn: true, priceTenthCents: PRICE_TENTH_CENTS });
-    if (slot.reason === "global") return refuse(429, { error: "The guide has reached its daily limit for everyone. Please try again later." }, { "Retry-After": String(secondsUntilReset()) });
-    if (slot.reason === "daily") return refuse(429, { error: `You have used all ${DAILY_QUESTIONS} questions in the last 24 hours. Please try again later.`, remaining: 0, limit: DAILY_QUESTIONS }, { "Retry-After": String(secondsUntilReset()) });
-    return refuse(409, { error: "That request was already received." });
+  const daily = consumeDailyQuota(clientId);
+  if (!daily.allowed) {
+    const message = daily.reason === "server"
+      ? "The guide has reached its daily limit for everyone. It opens again at midnight UTC."
+      : `You have used all ${DAILY_QUESTIONS} questions for today. The limit resets at midnight UTC.`;
+    return withCookie(NextResponse.json({ error: message, remaining: 0, limit: DAILY_QUESTIONS }, {
+      status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(secondsUntilReset()) },
+    }));
   }
-  const fail = async (status: number, message: string) => { await release(requestId).catch(() => undefined); return withCookie(apiError(status, message)); };
-  if (!slot.free) {
-    const accepted = (body as { acceptedPriceTenthCents?: unknown }).acceptedPriceTenthCents;
-    if (accepted !== PRICE_TENTH_CENTS) return fail(409, "This question costs 0.4 cents. Confirm the price shown on the button and try again.");
-    if (!account || account.balanceTenthCents < PRICE_TENTH_CENTS) return fail(402, "Your Ghost Chat balance is too low for a 0.4 cent question. Add funds and try again.");
-  }
+  const fail = (status: number, message: string) => { refundDailyQuota(clientId); return withCookie(apiError(status, message)); };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -131,16 +119,7 @@ export async function POST(request: Request) {
       + (usage.output_tokens || 0) * OUTPUT_COST_PER_M
       + (usage.cache_creation_input_tokens || 0) * CACHE_WRITE_PER_M
       + (usage.cache_read_input_tokens || 0) * CACHE_READ_PER_M) / 1_000_000;
-    const charged = !slot.free && account ? await debit(request, PRICE_TENTH_CENTS, requestId) : false;
-    const priceTenthCents = charged ? PRICE_TENTH_CENTS : 0;
-    const costMicroUsd = Math.round(costUsd * 1_000_000);
-    await complete(requestId, {
-      priceTenthCents, inputTokens: usage.input_tokens || 0, outputTokens: usage.output_tokens || 0,
-      cacheReadTokens: usage.cache_read_input_tokens || 0, cacheWriteTokens: usage.cache_creation_input_tokens || 0, costMicroUsd,
-    }).catch(() => console.error(JSON.stringify({ event: "guide_log_failed", requestId })));
-    // Counts, price and cost only: never the question or the page text.
-    console.info(JSON.stringify({ event: "guide_answered", requestId, free: slot.free, priceTenthCents, inputTokens: usage.input_tokens || 0, outputTokens: usage.output_tokens || 0, costMicroUsd, at: new Date().toISOString() }));
-    return withCookie(NextResponse.json({ answer, usage, costUsd, model: response.model, free: slot.free, signedIn: Boolean(account), priceTenthCents, remaining: slot.remaining, limit: DAILY_QUESTIONS }, {
+    return withCookie(NextResponse.json({ answer, usage, costUsd, model: response.model, remaining: daily.remaining, limit: DAILY_QUESTIONS }, {
       headers: { "Cache-Control": "no-store" },
     }));
   } catch (error) {
