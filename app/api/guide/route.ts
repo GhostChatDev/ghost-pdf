@@ -30,11 +30,16 @@ function validInput(body: unknown): body is { question: string; text: string; pa
   if (!body || typeof body !== "object") return false;
   const { question, text, page } = body as Record<string, unknown>;
   return typeof question === "string" && question.trim().length > 0 && question.length <= MAX_QUESTION
-    && typeof text === "string" && text.length <= MAX_PAGE_TEXT
+    && typeof text === "string" && text.trim().length > 0 && text.length <= MAX_PAGE_TEXT
     && typeof page === "number" && Number.isInteger(page) && page >= 1 && page <= 100000;
 }
 
 export async function POST(request: Request) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey || apiKey === "YOUR_API_KEY") {
+    return apiError(503, "The AI guide is not configured on this server. Add ANTHROPIC_API_KEY to the server environment and restart it.");
+  }
+
   const limit = consumeGuideRateLimit(request.headers.get("x-forwarded-for"));
   if (!limit.allowed) {
     return NextResponse.json(
@@ -50,13 +55,6 @@ export async function POST(request: Request) {
   if (JSON.stringify(body).length > MAX_BODY) return apiError(413, "This guide request is too large.");
   if (!validInput(body)) {
     return apiError(400, `Enter a question (up to ${MAX_QUESTION} characters), a valid page, and current-page text (up to ${MAX_PAGE_TEXT} characters).`);
-  }
-  if (!body.text.trim()) {
-    return apiError(422, "This page has no selectable text. It may be a scanned or image-only page; the guide cannot read page images yet. Try another page or ask about a page with text.");
-  }
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey || apiKey === "YOUR_API_KEY") {
-    return apiError(503, "The AI guide is not configured on this server. Add ANTHROPIC_API_KEY to the server environment and restart it.");
   }
 
   const controller = new AbortController();
