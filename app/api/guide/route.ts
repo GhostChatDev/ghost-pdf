@@ -26,18 +26,34 @@ function apiError(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-function validInput(body: unknown): body is { question: string; text: string; page: number } {
+function validInput(body: unknown): body is { question: string; pageText: string; pageNumber: number } {
   if (!body || typeof body !== "object") return false;
-  const { question, text, page } = body as Record<string, unknown>;
+  const { question, pageText, pageNumber } = body as Record<string, unknown>;
   return typeof question === "string" && question.trim().length > 0 && question.length <= MAX_QUESTION
-    && typeof text === "string" && text.trim().length > 0 && text.length <= MAX_PAGE_TEXT
-    && typeof page === "number" && Number.isInteger(page) && page >= 1 && page <= 100000;
+    && typeof pageText === "string" && pageText.trim().length > 0 && pageText.length <= MAX_PAGE_TEXT
+    && typeof pageNumber === "number" && Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= 100000;
 }
 
 export async function POST(request: Request) {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (!contentLengthHeader) return apiError(411, "A Content-Length header is required for guide requests.");
+  const declaredLength = Number(contentLengthHeader);
+  if (!Number.isFinite(declaredLength) || declaredLength < 0) return apiError(400, "Send a valid Content-Length header.");
+  if (declaredLength > MAX_BODY) return apiError(413, "This guide request is too large. Ask about one PDF page at a time.");
+  let body: unknown;
+  try { body = await request.json(); } catch { return apiError(400, "Send a valid JSON guide request."); }
+  if (JSON.stringify(body).length > MAX_BODY) return apiError(413, "This guide request is too large.");
+  if (!validInput(body)) {
+    const candidate = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    if (typeof candidate.pageText === "string" && !candidate.pageText.trim()) {
+      return apiError(400, "This page has no selectable text. If it is a scanned or image-only page, OCR is needed before the guide can read it.");
+    }
+    return apiError(400, `Enter a question (up to ${MAX_QUESTION} characters), a valid page, and current-page text (up to ${MAX_PAGE_TEXT} characters).`);
+  }
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey || apiKey === "YOUR_API_KEY") {
-    return apiError(503, "The AI guide is not configured on this server. Add ANTHROPIC_API_KEY to the server environment and restart it.");
+    return apiError(503, "AI guidance is not configured on this server.");
   }
 
   const limit = consumeGuideRateLimit(request.headers.get("x-forwarded-for"));
@@ -46,15 +62,6 @@ export async function POST(request: Request) {
       { error: "The guide is receiving too many requests from this connection. Please wait a minute and try again." },
       { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(limit.retryAfter) } },
     );
-  }
-
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > MAX_BODY) return apiError(413, "This guide request is too large. Ask about one PDF page at a time.");
-  let body: unknown;
-  try { body = await request.json(); } catch { return apiError(400, "Send a valid JSON guide request."); }
-  if (JSON.stringify(body).length > MAX_BODY) return apiError(413, "This guide request is too large.");
-  if (!validInput(body)) {
-    return apiError(400, `Enter a question (up to ${MAX_QUESTION} characters), a valid page, and current-page text (up to ${MAX_PAGE_TEXT} characters).`);
   }
 
   const controller = new AbortController();
@@ -67,7 +74,7 @@ export async function POST(request: Request) {
       system: [{ type: "text", text: GUIDE_SYSTEM_RULE, cache_control: { type: "ephemeral" } }],
       messages: [{
         role: "user",
-        content: `Current PDF page: ${body.page}\n\nCurrent page text:\n${body.text}\n\nQuestion:\n${body.question}`,
+        content: `Current PDF page: ${body.pageNumber}\n\nCurrent page text:\n${body.pageText}\n\nQuestion:\n${body.question}`,
       }],
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
