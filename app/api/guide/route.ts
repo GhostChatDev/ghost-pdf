@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { consumeGuideRateLimit } from "../../../lib/guide-limit";
 import { COOKIE_NAME, DAILY_QUESTIONS, consumeDailyQuota, readClientId, refundDailyQuota, secondsUntilReset } from "../../../lib/guide-daily";
+import { logGuideRequest } from "../../../lib/guide-log";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -78,6 +78,7 @@ export async function POST(request: Request) {
   };
   const daily = consumeDailyQuota(clientId);
   if (!daily.allowed) {
+    logGuideRequest(clientId, body.pageNumber, body.pageText, "over_limit");
     const message = daily.reason === "server"
       ? "The guide has reached its daily limit for everyone. It opens again at midnight UTC."
       : `You have used all ${DAILY_QUESTIONS} questions for today. The limit resets at midnight UTC.`;
@@ -85,7 +86,11 @@ export async function POST(request: Request) {
       status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(secondsUntilReset()) },
     }));
   }
-  const fail = (status: number, message: string) => { refundDailyQuota(clientId); return withCookie(apiError(status, message)); };
+  const fail = (status: number, message: string) => {
+    refundDailyQuota(clientId);
+    logGuideRequest(clientId, body.pageNumber, body.pageText, "failed");
+    return withCookie(apiError(status, message));
+  };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -119,6 +124,7 @@ export async function POST(request: Request) {
       + (usage.output_tokens || 0) * OUTPUT_COST_PER_M
       + (usage.cache_creation_input_tokens || 0) * CACHE_WRITE_PER_M
       + (usage.cache_read_input_tokens || 0) * CACHE_READ_PER_M) / 1_000_000;
+    logGuideRequest(clientId, body.pageNumber, body.pageText, "answered");
     return withCookie(NextResponse.json({ answer, usage, costUsd, model: response.model, remaining: daily.remaining, limit: DAILY_QUESTIONS }, {
       headers: { "Cache-Control": "no-store" },
     }));
