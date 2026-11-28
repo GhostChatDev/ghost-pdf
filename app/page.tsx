@@ -105,7 +105,7 @@ export default function Home() {
     setError(""); setLoading(true); setChat([]);
     try {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdf.worker.min.mjs`;
       const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
       setPdf(doc); setPageNumber(1); setFileName(file.name);
     } catch (cause) {
@@ -121,6 +121,9 @@ export default function Home() {
     setChat((lines) => [...lines, { role: "user", text: prompt }]);
     setQuestion(""); setAsking(true);
     try {
+      if (process.env.NEXT_PUBLIC_STATIC_SITE) {
+        throw new Error("The AI guide needs a server, so it is off on this public page. Reading and marking up PDFs still work.");
+      }
       const response = await fetch("/api/guide", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ question: prompt, pageNumber, pageText, documentName: fileName || undefined }),
