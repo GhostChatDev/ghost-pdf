@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { consumeGuideRateLimit } from "../../../lib/guide-limit";
+import { COOKIE_NAME, DAILY_QUESTIONS, consumeDailyQuota, readClientId, refundDailyQuota, secondsUntilReset } from "../../../lib/guide-daily";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -65,6 +66,26 @@ export async function POST(request: Request) {
     );
   }
 
+  const knownId = readClientId(request.headers.get("cookie"));
+  const clientId = knownId ?? crypto.randomUUID();
+  const withCookie = (response: NextResponse) => {
+    if (!knownId) {
+      const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+      response.headers.append("Set-Cookie", `${COOKIE_NAME}=${clientId}; Path=/api/guide; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`);
+    }
+    return response;
+  };
+  const daily = consumeDailyQuota(clientId);
+  if (!daily.allowed) {
+    const message = daily.reason === "server"
+      ? "The guide has reached its daily limit for everyone. It opens again at midnight UTC."
+      : `You have used all ${DAILY_QUESTIONS} questions for today. The limit resets at midnight UTC.`;
+    return withCookie(NextResponse.json({ error: message, remaining: 0, limit: DAILY_QUESTIONS }, {
+      status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(secondsUntilReset()) },
+    }));
+  }
+  const fail = (status: number, message: string) => { refundDailyQuota(clientId); return withCookie(apiError(status, message)); };
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -82,29 +103,29 @@ export async function POST(request: Request) {
     }, { signal: controller.signal });
 
     if (response.stop_reason === "max_tokens") {
-      return apiError(502, "The guide's answer was cut off. Try a shorter question or a smaller page excerpt.");
+      return fail(502, "The guide's answer was cut off. Try a shorter question or a smaller page excerpt.");
     }
     if (response.stop_reason === "refusal") {
-      return apiError(422, "The guide cannot answer that request. Try asking about the document's text or PDF tools.");
+      return fail(422, "The guide cannot answer that request. Try asking about the document's text or PDF tools.");
     }
     const answer = response.content
       .filter((block) => block.type === "text")
       .map((block) => block.text).join("\n").trim();
-    if (!answer) return apiError(502, "The guide returned no readable answer. Please try again.");
+    if (!answer) return fail(502, "The guide returned no readable answer. Please try again.");
 
     const usage = response.usage;
     const costUsd = ((usage.input_tokens || 0) * INPUT_COST_PER_M
       + (usage.output_tokens || 0) * OUTPUT_COST_PER_M
       + (usage.cache_creation_input_tokens || 0) * CACHE_WRITE_PER_M
       + (usage.cache_read_input_tokens || 0) * CACHE_READ_PER_M) / 1_000_000;
-    return NextResponse.json({ answer, usage, costUsd, model: response.model }, {
+    return withCookie(NextResponse.json({ answer, usage, costUsd, model: response.model, remaining: daily.remaining, limit: DAILY_QUESTIONS }, {
       headers: { "Cache-Control": "no-store" },
-    });
+    }));
   } catch (error) {
-    if (controller.signal.aborted) return apiError(504, "The guide took too long to answer. Please try again.");
+    if (controller.signal.aborted) return fail(504, "The guide took too long to answer. Please try again.");
     const status = error && typeof error === "object" && "status" in error ? error.status : 0;
-    if (status === 429) return apiError(429, "The AI provider is busy. Please wait and try again.");
-    return apiError(502, "The AI guide could not answer right now. Your PDF is still available locally; please try again later.");
+    if (status === 429) return fail(429, "The AI provider is busy. Please wait and try again.");
+    return fail(502, "The AI guide could not answer right now. Your PDF is still available locally; please try again later.");
   } finally {
     clearTimeout(timeout);
   }
