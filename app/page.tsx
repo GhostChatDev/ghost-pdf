@@ -24,6 +24,8 @@ export default function Home() {
   const [musicOn, setMusicOn] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [paidNext, setPaidNext] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [mode, setMode] = useState<Mode>("read");
   const renderTaskRef = useRef<RenderTask | null>(null);
   const renderGenerationRef = useRef(0);
@@ -128,13 +130,15 @@ export default function Home() {
     try {
       const response = await fetch("/api/guide", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: prompt, pageNumber, pageText, documentName: fileName || undefined }),
+        body: JSON.stringify({ question: prompt, pageNumber, pageText, documentName: fileName || undefined, ...(paidNext ? { acceptedPriceTenthCents: 4 } : {}) }),
       });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("The AI guide is not available yet. Please try again when it is configured.");
       }
-      const data = await response.json() as { answer?: string; error?: string; remaining?: number };
+      const data = await response.json() as { answer?: string; error?: string; remaining?: number; free?: boolean; needsSignIn?: boolean };
       if (typeof data.remaining === "number") setRemaining(data.remaining);
+      if (data.free === true || data.needsSignIn) setPaidNext(true);
+      setNeedsSignIn(Boolean(data.needsSignIn));
       if (!response.ok) throw new Error(data.error || "The guide is unavailable right now.");
       setChat((lines) => [...lines, { role: "assistant", text: data.answer || "I could not form an answer. Try asking another way." }]);
     } catch (cause) {
@@ -204,7 +208,7 @@ export default function Home() {
           {chat.map((line, index) => <article key={`${index}-${line.role}`} className={`message ${line.role}`}><span className="message-name">{line.role === "user" ? "You" : "Ghost guide"}</span><p>{line.text}</p></article>)}
           {asking && <div className="message assistant" role="status"><span className="message-name">Ghost guide</span><p>Thinking about your page…</p></div>}
         </div>
-        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={2000}/><div className="ask-bottom"><span className="sr-only">Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking || staticCopy}>{asking ? "Sending…" : <>Ask guide <strong className="price-tag">Free</strong> ↗</>}</button></div><p className="ask-note">Only this page's text and your question.</p><p className="ask-note" aria-live="polite">{DAILY_QUESTIONS} questions a day{remaining !== null ? ` · ${remaining} left today` : ""}. Resets at midnight UTC.</p>{staticCopy && <p className="ask-note" role="status">Ask guide is not available on this copy of Ghost PDF. Reading works; the guide needs the server version.</p>}</form>
+        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={2000}/><div className="ask-bottom"><span className="sr-only">Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking || staticCopy}>{asking ? "Sending…" : <>Ask guide <strong className="price-tag">{paidNext ? "0.4 cents" : "Free"}</strong> ↗</>}</button></div><p className="ask-note">Only this page's text and your question.</p><p className="ask-note" aria-live="polite">{DAILY_QUESTIONS} questions a day{remaining !== null ? ` · ${remaining} left today` : ""}. Resets at midnight UTC.</p>{needsSignIn && <p className="ask-note" role="status">Your free question is used. Sign in with Ghost Chat to ask more at 0.4 cents a question.</p>}{staticCopy && <p className="ask-note" role="status">Ask guide is not available on this copy of Ghost PDF. Reading works; the guide needs the server version.</p>}</form>
         <div className="guide-disclaimer">The guide can make mistakes. Check important details against the original PDF.</div>
       </aside>}
     </div>
