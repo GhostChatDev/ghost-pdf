@@ -102,8 +102,8 @@ export default function Home() {
     if (!file) return;
     setError(""); setLoading(true); setChat([]);
     try {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
       const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
       setPdf(doc); setPageNumber(1); setFileName(file.name);
     } catch (cause) {
