@@ -1,7 +1,8 @@
 "use client";
 
 import React, { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist/types/src/display/api";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
+import { extractPageText } from "../lib/pdf-text";
 
 type ChatLine = { role: "user" | "assistant"; text: string };
 
@@ -20,6 +21,25 @@ export default function Home() {
   const [asking, setAsking] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
+  const renderTaskRef = useRef<RenderTask | null>(null);
+  const renderGenerationRef = useRef(0);
+  const textGenerationRef = useRef(0);
+  const pdfRef = useRef<PDFDocumentProxy | null>(null);
+
+  useEffect(() => {
+    pdfRef.current = pdf;
+    if (!pdf) return;
+    const generation = ++textGenerationRef.current;
+    setPageText("");
+    void extractPageText(pdf, pageNumber).then((text) => {
+      if (generation === textGenerationRef.current) setPageText(text);
+    }).catch(() => {
+      if (generation === textGenerationRef.current) {
+        setPageText("");
+        setError("This page's text could not be read. The guide can still help with PDF questions.");
+      }
+    });
+  }, [pdf, pageNumber]);
 
   useEffect(() => {
     if (pdf) void renderPage(pdf, pageNumber);
@@ -36,15 +56,24 @@ export default function Home() {
     return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", onResize); };
   }, [pdf, pageNumber]);
 
-  useEffect(() => () => stopMusic(), []);
+  useEffect(() => {
+    return () => {
+      stopMusic();
+      renderTaskRef.current?.cancel();
+      void pdfRef.current?.destroy();
+    };
+  }, []);
 
   async function renderPage(doc: PDFDocumentProxy, page: number) {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const generation = ++renderGenerationRef.current;
+    renderTaskRef.current?.cancel();
     setLoading(true);
     setError("");
     try {
       const pdfPage = await doc.getPage(page);
+      if (generation !== renderGenerationRef.current) return;
       const viewport = pdfPage.getViewport({ scale: Math.min(1.6, Math.max(0.4, (window.innerWidth - (window.innerWidth <= 760 ? 32 : 380)) / 600)) });
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Canvas is unavailable in this browser.");
@@ -53,12 +82,19 @@ export default function Home() {
       canvas.height = Math.floor(viewport.height * ratio);
       canvas.style.width = `${viewport.width}px`;
       canvas.style.height = `${viewport.height}px`;
-      await pdfPage.render({ canvas, canvasContext: context, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined }).promise;
-      const content = await pdfPage.getTextContent();
-      setPageText(content.items.map((item) => "str" in item ? item.str : "").join(" ").slice(0, 12000));
+      const task = pdfPage.render({ canvas, canvasContext: context, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
+      renderTaskRef.current = task;
+      await task.promise;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not render this PDF page.");
-    } finally { setLoading(false); }
+      if (generation === renderGenerationRef.current && !(cause instanceof Error && cause.name === "RenderingCancelledException")) {
+        setError(cause instanceof Error ? cause.message : "Could not render this PDF page.");
+      }
+    } finally {
+      if (generation === renderGenerationRef.current) {
+        renderTaskRef.current = null;
+        setLoading(false);
+      }
+    }
   }
 
   async function openPdf(event: ChangeEvent<HTMLInputElement>) {
@@ -85,7 +121,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/guide", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: prompt, documentText: pageText }),
+        body: JSON.stringify({ message: prompt, pageText, documentName: fileName || undefined }),
       });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("The AI guide is not available yet. Please try again when it is configured.");
