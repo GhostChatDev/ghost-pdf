@@ -25,6 +25,17 @@ export default function Home() {
     if (pdf) void renderPage(pdf, pageNumber);
   }, [pdf, pageNumber]);
 
+  useEffect(() => {
+    if (!pdf) return;
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => void renderPage(pdf, pageNumber));
+    };
+    window.addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", onResize); };
+  }, [pdf, pageNumber]);
+
   useEffect(() => () => stopMusic(), []);
 
   async function renderPage(doc: PDFDocumentProxy, page: number) {
@@ -34,7 +45,7 @@ export default function Home() {
     setError("");
     try {
       const pdfPage = await doc.getPage(page);
-      const viewport = pdfPage.getViewport({ scale: Math.min(1.6, Math.max(0.75, (window.innerWidth - 380) / 600)) });
+      const viewport = pdfPage.getViewport({ scale: Math.min(1.6, Math.max(0.4, (window.innerWidth - (window.innerWidth <= 760 ? 32 : 380)) / 600)) });
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Canvas is unavailable in this browser.");
       const ratio = window.devicePixelRatio || 1;
@@ -109,7 +120,7 @@ export default function Home() {
   return <main className="shell">
     <header className="topbar">
       <a className="brand" href="#home" aria-label="Ghost PDF home"><span className="brand-mark">G</span> Ghost <span className="brand-light">PDF</span></a>
-      <div className="document-title">{fileName || "A quieter place to work"}<span>{pdf ? `${pdf.numPages} pages · Stored in this browser session` : "Open a PDF to begin · Your file stays in this browser"}</span></div>
+      <div className="document-title">{fileName || "A quieter place to work"}<span>{pdf ? `${pdf.numPages} pages · In memory for this session` : "Open a PDF to begin · Your file stays in this browser"}</span></div>
       <div className="top-actions">
         <label className="button primary upload">{pdf ? "Open another PDF" : "Open a PDF"}<input type="file" accept="application/pdf,.pdf" onChange={openPdf} /></label>
         <button className="button" onClick={() => musicOn ? stopMusic() : void startMusic()} aria-pressed={musicOn}>{musicOn ? "♫ Music on · Stop" : "♫ Relaxing music"}</button>
