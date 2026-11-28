@@ -76,6 +76,9 @@ export default function Home() {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ question: prompt, documentText: pageText }),
       });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("The AI guide is not available yet. Please try again when it is configured.");
+      }
       const data = await response.json() as { answer?: string; error?: string };
       if (!response.ok) throw new Error(data.error || "The guide is unavailable right now.");
       setChat((lines) => [...lines, { role: "assistant", text: data.answer || "I could not form an answer. Try asking another way." }]);
@@ -134,7 +137,7 @@ export default function Home() {
           {loading && <div className="state-card" role="status">Opening your page…</div>}
           {error && <div className="state-card error" role="alert">{error}</div>}
           {!pdf && !loading && <div className="welcome-card"><span className="welcome-kicker">GHOST PDF · READER & GUIDE</span><h1>Quiet when reading.<br/><em>Powerful when creating.</em></h1><p>Open a PDF to read it here. Ask the guide to explain a page, find an idea, or help you make the most of your document.</p><label className="button primary upload large">Choose a PDF<input type="file" accept="application/pdf,.pdf" onChange={openPdf}/></label><span className="local-note">Your PDF stays on your device unless you ask the guide a question.</span></div>}
-          <canvas ref={canvasRef} className="pdf-canvas" aria-label={pdf ? `PDF page ${pageNumber}` : "PDF page preview"}/>
+          <canvas ref={canvasRef} className="pdf-canvas" hidden={!pdf} aria-label={pdf ? `PDF page ${pageNumber}` : "PDF page preview"}/>
         </div>
         <div className="reader-footer"><span>{pdf ? `Page ${pageNumber} · Text is selectable in the original PDF` : "A calm space for your documents"}</span><span>Ghost PDF</span></div>
       </section>
