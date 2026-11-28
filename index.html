@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087f78">
+<title>Ghost PDF — Interactive Design</title>
+<style>
+:root{--bg:#F3F1E8;--panel:#FAF9F4;--khaki:#D5CFB5;--line:#DEDED2;--ink:#203833;--muted:#59665C;--teal:#087F78;--aqua:#80E0D1;--soft:#e1eee7;--shadow:0 18px 60px #20383312;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit}
+button,input{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+button{min-height:44px;padding:9px 13px;transition:background .12s,transform .12s}
+button:hover{background:#e8ece3}
+button:active{transform:scale(.98)}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.primary{background:var(--teal);border-color:var(--teal);color:#faf9f4}
+.primary:hover{background:#066a64}
+.subtle{background:transparent;border-color:transparent}
+.eyebrow{font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:var(--muted)}
+.muted{color:var(--muted)}
+.brand{display:flex;gap:10px;align-items:center;font-size:18px;font-weight:750;letter-spacing:-.6px}
+.brand svg{width:32px;height:32px;flex:none}
+.badge{background:var(--soft);color:var(--ink);padding:4px 8px;border-radius:7px;font-size:13px;font-weight:700}
+.top{min-height:76px;padding:10px 26px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--panel);gap:12px}
+.top-left,.top-actions{display:flex;align-items:center;gap:12px}
+.divider{width:1px;height:28px;background:var(--line);margin:0 8px}
+.doc-title{font-size:14px;font-weight:650}
+.doc-sub{font-size:13px;color:var(--muted)}
+.app{height:calc(100dvh - 96px);min-height:590px;display:grid;grid-template-columns:190px minmax(0,1fr) 270px}
+.sidebar,.inspector{background:var(--panel);padding:22px 16px;overflow:auto}
+.sidebar{border-right:1px solid var(--line)}
+.inspector{border-left:1px solid var(--line)}
+.side-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 18px}
+.side-heading h2,.inspector h2{margin:0;font-size:18px}
+.page-card{width:100%;padding:12px;background:var(--soft);border:1px solid #a7c7bc;border-radius:12px;text-align:left}
+.mini-paper{height:158px;width:114px;max-width:100%;margin:auto;background:#fff;border:1px solid var(--line);padding:18px 12px;box-shadow:0 3px 10px #20383308;overflow:hidden}
+.mini-paper b{font:18px/1.1 Georgia,serif;display:block;margin:11px 0}
+.mini-line{height:3px;background:#d9ddd4;margin:6px 0}
+.mini-art{height:44px;margin-top:12px;background:#d4e7dd;border-radius:30px 30px 0 0}
+.page-meta{display:flex;justify-content:space-between;margin-top:12px;font-size:13px}
+.side-note{font-size:14px;color:var(--muted);margin-top:24px;line-height:1.7}
+.side-bottom{border-top:1px solid var(--line);margin-top:26px;padding-top:18px}
+.workspace{min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.workspace-bar{padding:17px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.segments{display:flex;padding:4px;background:#e4e5d9;border-radius:13px;gap:3px}
+.segments button{min-height:44px;border:0;background:transparent;padding:7px 20px;font-weight:600}
+.segments button[aria-pressed=true]{background:var(--panel);box-shadow:0 2px 5px #2038330a}
+.view-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#zoomLabel{min-width:44px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+.scroll{flex:1;min-height:0;overflow:auto;padding:12px 38px 100px}
+.sheet-wrap{width:100%;min-width:0;display:flex;justify-content:center}
+.sheet{width:570px;flex-shrink:0;position:relative;background:#fff;box-shadow:var(--shadow);border:1px solid #e5e4dc}
+.sheet svg{display:block;width:100%;height:auto}
+#art{user-select:text}
+#art.inking{touch-action:none;cursor:crosshair;user-select:none}
+.bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px #20383312;border-radius:15px;white-space:nowrap}
+.bottom span{font-size:13px;color:var(--muted);padding:0 8px}
+.tool-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:18px 0}
+.tool-row button{display:flex;align-items:center;justify-content:center;font-size:13px;padding:9px 3px;min-height:64px}
+.tool-row button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);color:var(--teal)}
+.section{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.label{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:14px 0 9px}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--teal)}
+input[type=text]{width:100%;padding:11px;color:var(--ink);min-height:44px}
+.swatches{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.swatch{width:44px;min-height:44px;padding:0;border-radius:50%;border:5px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--teal)}
+.tip{padding:14px;background:#efeee4;border-radius:12px;font-size:14px;line-height:1.7}
+.tip b{display:block;margin-bottom:4px}
+.objects{list-style:none;padding:0;margin:10px 0;max-height:170px;overflow:auto}
+.objects li{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px 0;border-bottom:1px solid #ecece4;font-size:13px}
+.objects li button{min-height:44px;min-width:44px}
+.full{width:100%;margin-top:8px}
+#status{font-size:14px;margin-top:10px;color:var(--muted);min-height:32px}
+.mobile-panel{display:none}
+.focus .sidebar,.focus .inspector{display:none}
+.focus .app{grid-template-columns:minmax(0,1fr)}
+.modal-backdrop{position:fixed;inset:0;background:#20383366;z-index:10;display:grid;place-items:center;padding:20px}
+.modal-backdrop[hidden]{display:none}
+.modal{background:var(--panel);max-width:460px;width:100%;padding:28px;border-radius:16px;box-shadow:var(--shadow)}
+.modal h2{font:32px Georgia,serif;margin:8px 0}
+.modal p{font-size:14px;color:var(--muted)}
+.modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px;flex-wrap:wrap}
+.panel-content{animation:reveal .16s var(--ease)}
+@keyframes reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1100px){.app{grid-template-columns:145px minmax(0,1fr) 230px}.sidebar{padding:18px 10px}.top{padding:10px 16px}.doc-sub{display:none}.segments button{padding:7px 14px}.scroll{padding-left:18px;padding-right:18px}}
+@media(max-width:800px){.app{grid-template-columns:minmax(0,1fr) 220px}.sidebar,.doc-info,.top-actions .badge{display:none}.top{min-height:66px;padding:8px 14px}.app{height:calc(100dvh - 82px)}.workspace-bar{padding:12px}.view-actions{gap:0}.segments button{padding:7px 12px}.scroll{padding:10px 14px 100px}.bottom{bottom:12px}}
+@media(max-width:580px){.app{grid-template-columns:minmax(0,1fr);min-height:560px}.inspector{display:none;position:absolute;right:10px;left:10px;bottom:85px;max-height:58dvh;z-index:5;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.app.panel-open .inspector{display:block}.mobile-panel{display:inline-flex}.top-actions{gap:4px}.top-actions button{padding:7px 10px}.brand{font-size:16px}.workspace-bar{gap:8px}.focus-label{display:none}.bottom span{max-width:100px;overflow:hidden;text-overflow:ellipsis}.top .divider{display:none}.top{padding:8px 10px}.top-left{gap:4px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="top-left">
+  <div class="brand">
+   <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#087f78"/><path d="M10 27V16a8 8 0 0 1 16 0v11l-4-3-4 3-4-3Z" fill="#b5efe1"/><circle cx="15" cy="16" r="1.5" fill="#203833"/><circle cx="21" cy="16" r="1.5" fill="#203833"/></svg>
+   Ghost <span style="font-weight:400">PDF</span>
+  </div>
+  <div class="divider"></div>
+  <div class="doc-info"><div class="doc-title">A little room to think</div><div class="doc-sub">Sample document · Interactive design prototype</div></div>
+ </div>
+ <div class="top-actions">
+  <span class="badge">DESIGN DEMO</span>
+  <button id="aboutBtn" class="subtle">About</button>
+  <button id="exportBtn" class="primary">Export demo</button>
+ </div>
+</header>
+<div class="app" id="app">
+ <aside class="sidebar" aria-label="Sample pages">
+  <div class="side-heading"><h2>Pages</h2><span class="muted">01</span></div>
+  <div class="page-card" aria-label="Sample page 1">
+   <div class="mini-paper" aria-hidden="true"><b>A little room<br>to think.</b><div class="mini-line"></div><div class="mini-line"></div><div class="mini-art"></div></div>
+   <div class="page-meta"><b>01</b><span>Cover</span></div>
+  </div>
+  <p class="side-note">Your document.<br>Your ideas.<br>A little more space.</p>
+  <div class="side-bottom"><span class="eyebrow">Prototype scope</span><p class="side-note" style="margin-top:8px">One sample page. Drawing and added text are editable demo objects—not PDF annotations.</p></div>
+ </aside>
+ <main class="workspace">
+  <div class="workspace-bar">
+   <nav class="segments" aria-label="Workspace mode">
+    <button data-mode="read" aria-pressed="false">Read</button>
+    <button data-mode="design" aria-pressed="false">Design</button>
+    <button data-mode="draw" aria-pressed="true">Draw</button>
+   </nav>
+   <div class="view-actions">
+    <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">Fit</span><button id="zoomIn" aria-label="Zoom in">+</button>
+    <button id="fitBtn">Fit</button>
+    <button id="focusBtn" aria-pressed="false" title="Hide side panels">Focus</button>
+   </div>
+  </div>
+  <div class="scroll" id="viewport">
+   <div class="sheet-wrap" id="sheetWrap">
+    <div class="sheet" id="sheet">
+     <svg id="art" class="inking" viewBox="0 0 600 800" xmlns="http://www.w3.org/2000/svg" aria-label="Sample document canvas. Draw with a pointer in Draw mode.">
+      <rect width="600" height="800" fill="white"/>
+      <g id="original">
+       <text x="54" y="60" fill="#59665c" font-size="9" font-family="Arial,sans-serif" letter-spacing="3">GHOST FIELD NOTES / VOL. 01</text>
+       <path d="M512 47h30" stroke="#087f78" stroke-width="3"/>
+       <text x="54" y="143" fill="#203833" font-size="58" font-family="Georgia,serif">A little room</text>
+       <text x="54" y="205" fill="#203833" font-size="58" font-family="Georgia,serif">to think.</text>
+       <text x="57" y="251" fill="#59665c" font-size="12" font-family="Arial,sans-serif">Good ideas need less noise. Not more tools.</text>
+       <rect x="54" y="287" width="492" height="235" rx="3" fill="#e5eee5"/>
+       <circle cx="402" cy="368" r="58" fill="#d5cfb5"/>
+       <path d="M115 522V420a101 101 0 0 1 202 0v102" fill="#087f78"/>
+       <path d="M160 522V426a56 56 0 0 1 112 0v96" fill="#b7e5d6"/>
+       <path d="M340 522v-77a67 67 0 0 1 134 0v77" fill="#b7b899"/>
+       <path d="M374 522v-76a33 33 0 0 1 66 0v76" fill="#f5f3e9"/>
+       <path d="M88 496h423" stroke="#203833" stroke-opacity=".15"/>
+       <text x="54" y="565" fill="#087f78" font-size="10" font-family="Arial,sans-serif" letter-spacing="2">01 — MAKE SPACE</text>
+       <text x="54" y="603" fill="#203833" font-size="23" font-family="Georgia,serif">Start with what matters.</text>
+       <text x="54" y="634" fill="#59665c" font-size="12" font-family="Arial,sans-serif">Read slowly. Mark a thought. Give an idea a shape.</text>
+       <text x="54" y="656" fill="#59665c" font-size="12" font-family="Arial,sans-serif">Keep the original safe, and make the next layer yours.</text>
+       <line x1="54" y1="727" x2="546" y2="727" stroke="#deded2"/>
+       <text x="54" y="752" fill="#59665c" font-size="9" font-family="Arial,sans-serif">A QUIETER KIND OF WORKSPACE</text>
+       <text x="529" y="752" fill="#59665c" font-size="9" font-family="Arial,sans-serif">01</text>
+      </g>
+      <g id="marks"></g>
+     </svg>
+    </div>
+   </div>
+  </div>
+  <div class="bottom" aria-label="Editing controls">
+   <button id="undoBtn" aria-label="Undo" title="Undo">Undo</button>
+   <button id="redoBtn" aria-label="Redo" title="Redo">Redo</button>
+   <span id="modeHint">Draw on the page</span>
+   <button class="mobile-panel" id="panelBtn" aria-expanded="false">Tools</button>
+  </div>
+ </main>
+ <aside class="inspector" aria-label="Tool settings"><div id="panel"></div><div id="status" role="status" aria-live="polite"></div></aside>
+</div>
+<div class="modal-backdrop" id="modal" hidden>
+ <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+  <div class="eyebrow">Ghost PDF / Design lab</div><h2 id="modalTitle"></h2><div id="modalBody"></div><div class="actions" id="modalActions"></div>
+ </section>
+</div>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+let mode="draw",tool="pen",color="#087f78",width=4,opacity=1;
+let objects=[],redo=[],active=null,zoom=1,fit=true,focus=false,lastFocus=null;
+const palette=["#087f78","#203833","#b1a982","#58bda9","#cb795a"];
+const art=$("art"),marks=$("marks"),modal=$("modal");
+function say(message){$("status").textContent=message}
+function save(){try{localStorage.setItem("ghost-pdf-design-v1",JSON.stringify(objects));say("Demo changes saved in this browser. Export a project for a backup.")}catch{say("Browser storage unavailable. Export a demo project to keep your changes.")}}
+function load(){try{const stored=JSON.parse(localStorage.getItem("ghost-pdf-design-v1")||"[]");if(Array.isArray(stored))objects=stored.filter(o=>o&&o.type==="stroke"&&typeof o.d==="string"&&typeof o.color==="string"&&Number.isFinite(o.width)&&Number.isFinite(o.opacity)||o&&o.type==="text"&&typeof o.text==="string"&&Number.isFinite(o.x)&&Number.isFinite(o.y)&&typeof o.color==="string").slice(0,500)}catch{say("Saved demo changes could not be read; a fresh page is shown.")}}
+function render(){
+ marks.replaceChildren();
+ for(const o of objects){let el;
+  if(o.type==="stroke"){el=document.createElementNS(NS,"path");el.setAttribute("d",o.d);el.setAttribute("fill","none");el.setAttribute("stroke",o.color);el.setAttribute("stroke-width",o.width);el.setAttribute("stroke-linecap","round");el.setAttribute("stroke-linejoin","round");el.setAttribute("opacity",o.opacity)}
+  else{el=document.createElementNS(NS,"text");el.setAttribute("x",o.x);el.setAttribute("y",o.y);el.setAttribute("fill",o.color);el.setAttribute("font-size","20");el.setAttribute("font-family","Arial,sans-serif");el.textContent=o.text}
+  marks.append(el);
+ }
+ $("undoBtn").disabled=!objects.length;$("redoBtn").disabled=!redo.length;
+ const list=$("objectList");
+ if(list){list.replaceChildren();if(!objects.length){const li=document.createElement("li");li.textContent="No added objects yet.";list.append(li)}
+  objects.forEach((o,i)=>{const li=document.createElement("li"),span=document.createElement("span"),btn=document.createElement("button");span.textContent=(o.type==="text"?o.text.slice(0,22):"Ink stroke")+" · "+(i+1);btn.textContent="Delete";btn.setAttribute("aria-label","Delete object "+(i+1));btn.onclick=()=>{objects.splice(i,1);redo=[];render();save()};li.append(span,btn);list.append(li)})
+ }
+}
+function historyChange(kind){if(active)return;if(kind==="undo"&&objects.length)redo.push(objects.pop());if(kind==="redo"&&redo.length)objects.push(redo.pop());render();save()}
+function panel(){
+ const p=$("panel");p.innerHTML="";const head=document.createElement("div");head.className="panel-content";
+ if(mode==="read")head.innerHTML='<div class="eyebrow">Less noise. More focus.</div><h2 style="margin-top:10px">Reading room</h2><p class="muted">Select the sample text, adjust the zoom, or hide the side panels.</p><button class="full" id="readFocus">Toggle focus mode</button><div class="section tip"><b>Reader-first design</b>The sample page is demo artwork. This prototype has no document search, bookmarks, or outline.</div><div class="section"><span class="eyebrow">Sample document</span><p class="muted">1 page · Demo artwork<br>No PDF file has been imported.</p></div>';
+ else if(mode==="design")head.innerHTML='<div class="eyebrow">Give your ideas a shape</div><h2 style="margin-top:10px">Design tools</h2><div class="section"><label class="label" for="textInput">Add a text object</label><input id="textInput" type="text" maxlength="80" value="Make this space yours." autocomplete="off"><button class="primary full" id="addText">+ Add text to page</button><p class="muted">Demo text is placed near the top of the page. Drag-and-resize controls belong to the production build.</p></div><div class="section"><div class="eyebrow">Added objects</div><ul id="objectList" class="objects"></ul></div><div class="tip"><b>Keep the original safe</b>Added text and ink sit above the sample document. They do not rewrite existing PDF text.</div>';
+ else head.innerHTML='<div class="eyebrow">Think with your hands</div><h2 style="margin-top:10px">Drawing tools</h2><div class="tool-row"><button id="penTool">Pen</button><button id="highlightTool">Highlight</button><button id="lastTool">Undo</button></div><div class="section"><div class="eyebrow">Ink color</div><div class="swatches" id="swatches"></div><label class="label" for="sizeInput">Stroke width <span id="sizeValue"></span></label><input id="sizeInput" type="range" min="1" max="28" step="1"><label class="label" for="opacityInput">Opacity <span id="opacityValue"></span></label><input id="opacityInput" type="range" min=".1" max="1" step=".05"></div><div class="section tip"><b>A natural place to think.</b>Use a mouse, finger, or pen. This prototype uses fixed-width strokes; pressure-aware ink is part of the full build.</div>';
+ p.append(head);
+ if(mode==="read")$("readFocus").onclick=toggleFocus;
+ if(mode==="design")$("addText").onclick=()=>{const text=$("textInput").value.trim();if(!text)return;objects.push({type:"text",text,x:54,y:90+((objects.filter(o=>o.type==="text").length)%4)*27,color});redo=[];render();save()};
+ if(mode==="draw"){
+  const setTool=t=>{tool=t;if(t==="highlighter"){width=20;opacity=.35}else{width=4;opacity=1}panel()};
+  $("penTool").onclick=()=>setTool("pen");$("highlightTool").onclick=()=>setTool("highlighter");$("lastTool").onclick=()=>historyChange("undo");
+  $("penTool").setAttribute("aria-pressed",tool==="pen");$("highlightTool").setAttribute("aria-pressed",tool==="highlighter");
+  palette.forEach(c=>{const b=document.createElement("button");b.className="swatch";b.style.background=c;b.setAttribute("aria-label","Ink color "+c);b.setAttribute("aria-pressed",c===color);b.onclick=()=>{color=c;panel()};$("swatches").append(b)});
+  $("sizeInput").value=width;$("sizeValue").textContent=width+" pt";$("opacityInput").value=opacity;$("opacityValue").textContent=Math.round(opacity*100)+"%";
+  $("sizeInput").oninput=e=>{width=Number(e.target.value);$("sizeValue").textContent=width+" pt"};$("opacityInput").oninput=e=>{opacity=Number(e.target.value);$("opacityValue").textContent=Math.round(opacity*100)+"%"};
+ }
+ render();
+}
+function setMode(next){if(active)return;mode=next;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));art.classList.toggle("inking",mode==="draw");$("modeHint").textContent=mode==="draw"?"Draw on the page":mode==="design"?"Add your own layer":"A little room to read";panel()}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+function point(e){const matrix=art.getScreenCTM();if(!matrix)return null;const p=art.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(matrix.inverse());return{x:Math.max(0,Math.min(600,q.x)),y:Math.max(0,Math.min(800,q.y))}}
+art.addEventListener("pointerdown",e=>{if(mode!=="draw"||active||e.button!==0)return;const p=point(e);if(!p)return;e.preventDefault();art.setPointerCapture(e.pointerId);const d=`M${p.x.toFixed(2)} ${p.y.toFixed(2)} l0.01 0`;active={id:e.pointerId,type:"stroke",d,color,width,opacity};const el=document.createElementNS(NS,"path");el.setAttribute("fill","none");el.setAttribute("stroke",color);el.setAttribute("stroke-width",width);el.setAttribute("stroke-linecap","round");el.setAttribute("stroke-linejoin","round");el.setAttribute("opacity",opacity);el.setAttribute("d",d);marks.append(el);active.el=el});
+art.addEventListener("pointermove",e=>{if(!active||e.pointerId!==active.id)return;const p=point(e);if(!p)return;active.d+=` L${p.x.toFixed(2)} ${p.y.toFixed(2)}`;active.el.setAttribute("d",active.d)});
+function endStroke(e){if(!active||e.pointerId!==active.id)return;const{d,color,width,opacity}=active;objects.push({type:"stroke",d,color,width,opacity});active=null;redo=[];render();save()}
+art.addEventListener("pointerup",endStroke);
+art.addEventListener("pointercancel",e=>{if(active&&e.pointerId===active.id){active=null;render();say("Interrupted stroke discarded.")}});
+art.addEventListener("lostpointercapture",e=>{if(active&&e.pointerId===active.id){active=null;render()}});
+$("undoBtn").onclick=()=>historyChange("undo");$("redoBtn").onclick=()=>historyChange("redo");
+function resize(){const base=Math.min(570,Math.max(200,$("viewport").clientWidth-34));const w=fit?base:base*zoom;$("sheet").style.width=w+"px";$("sheetWrap").style.minWidth=w+"px";$("zoomLabel").textContent=fit?"Fit":Math.round(zoom*100)+"%"}
+$("zoomIn").onclick=()=>{fit=false;zoom=Math.min(2.5,zoom+.15);resize()};$("zoomOut").onclick=()=>{fit=false;zoom=Math.max(.5,zoom-.15);resize()};$("fitBtn").onclick=()=>{fit=true;zoom=1;resize()};
+function toggleFocus(){focus=!focus;document.body.classList.toggle("focus",focus);$("focusBtn").setAttribute("aria-pressed",focus);requestAnimationFrame(resize)}
+$("focusBtn").onclick=toggleFocus;$("panelBtn").onclick=()=>{const open=$("app").classList.toggle("panel-open");$("panelBtn").setAttribute("aria-expanded",open)};window.addEventListener("resize",resize);
+function closeModal(){modal.hidden=true;if(lastFocus)lastFocus.focus()}
+function showModal(title,body,actions){lastFocus=document.activeElement;$("modalTitle").textContent=title;$("modalBody").replaceChildren();const p=document.createElement("p");p.textContent=body;$("modalBody").append(p);$("modalActions").replaceChildren();actions.forEach(a=>{const b=document.createElement("button");b.textContent=a.label;b.className=a.primary?"primary":"";b.onclick=a.fn;$("modalActions").append(b)});modal.hidden=false;modal.querySelector("section").focus()}
+function download(name,type,data){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);say("Demo download requested. Check your browser downloads.")}
+$("aboutBtn").onclick=()=>showModal("A quieter workspace","This is a design prototype, not a PDF reader or editor. It contains one sample artwork page, local drawing and text layers, undo/redo, and demo exports. It cannot open or export a real PDF.",[{label:"Close",primary:true,fn:closeModal}]);
+$("exportBtn").onclick=()=>showModal("Export the demo","Choose an SVG image of the current sample artwork, or a JSON project containing its editable demo layers. Neither option creates a PDF.",[
+ {label:"SVG artwork",fn:()=>{download("ghost-pdf-demo.svg","image/svg+xml",new XMLSerializer().serializeToString(art));closeModal()}},
+ {label:"Demo project",primary:true,fn:()=>{download("ghost-pdf-demo.json","application/json",JSON.stringify({format:"ghost-pdf-design-demo",version:1,objects},null,2));closeModal()}}
+]);
+modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeModal()});
+load();panel();resize();
+})();
+</script>
+</body>
+</html>

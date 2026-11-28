@@ -1,0 +1,7 @@
+node_modules/
+.next/
+out/
+dist/
+.api-parked/
+# Copied from pdfjs-dist by scripts/build.mjs on every build
+public/pdf.worker.min.mjs
