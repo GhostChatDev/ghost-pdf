@@ -13,13 +13,14 @@ STRICT RULE: You exist solely as the assistant and guide for this PDF project an
 - Never invent facts not present in the document; state clearly when the current page text does not contain the answer.`;
 
 // https://platform.claude.com/docs/en/about-claude/pricing.md (USD per million tokens)
-const INPUT_COST_PER_M = 3;
-const OUTPUT_COST_PER_M = 15;
-const CACHE_WRITE_PER_M = 3.75;
-const CACHE_READ_PER_M = 0.3;
+const INPUT_COST_PER_M = 2;
+const OUTPUT_COST_PER_M = 10;
+const CACHE_WRITE_PER_M = 2.5;
+const CACHE_READ_PER_M = 0.1;
 const MAX_QUESTION = 2000;
 const MAX_PAGE_TEXT = 60000;
-const MAX_BODY = 65536;
+// JSON punctuation and escaping add bytes beyond the text field limits.
+const MAX_BODY = 70000;
 const REQUEST_TIMEOUT_MS = 45_000;
 
 function apiError(status: number, error: string) {
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
         content: `Current PDF page: ${body.pageNumber}\n\nCurrent page text:\n${body.pageText}\n\nQuestion:\n${body.question}`,
       }],
       thinking: { type: "adaptive" },
-      output_config: { effort: "medium" },
+      output_config: { effort: "low" },
     }, { signal: controller.signal });
 
     if (response.stop_reason === "max_tokens") {
