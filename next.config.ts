@@ -4,13 +4,10 @@ import type { NextConfig } from "next";
 // In that build (see scripts/build.mjs) the app is exported as static files under /ghost-pdf
 // and the server-only AI route is left out; the page says the guide is off there.
 const staticSite = process.env.GITHUB_WORKFLOW === "Ghost Pages" || process.env.STATIC_EXPORT === "1";
-// GitHub Pages serves a project site under /<repository>, and a <owner>.github.io site at the root.
-export function pagesBasePath(repository = process.env.GITHUB_REPOSITORY ?? ""): string {
-  const name = repository.split("/").pop() ?? "";
-  if (!name || name.toLowerCase().endsWith(".github.io")) return "";
-  return `/${name}`;
-}
-const basePath = staticSite ? pagesBasePath() || (process.env.GITHUB_REPOSITORY ? "" : "/ghost-pdf") : "";
+// GitHub Pages serves a project site at /<repository>, and a <owner>.github.io site at the root.
+const repository = (process.env.GITHUB_REPOSITORY || "GhostChatDev/ghost-pdf").split("/").pop() || "";
+const pagesPath = repository.toLowerCase().endsWith(".github.io") ? "" : `/${repository}`;
+const basePath = staticSite ? pagesPath : "";
 
 const nextConfig: NextConfig = staticSite
   ? {
