@@ -3,9 +3,10 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 
-// Both development and production need a worker matching the installed PDF.js.
+// The browser needs the real PDF.js worker, matching the installed pdfjs-dist version.
 mkdirSync("public", { recursive: true });
 copyFileSync("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs", "public/pdf.worker.min.mjs");
+// `npm run dev` only needs the worker file, not a full build.
 if (process.argv.includes("--prepare-worker-only")) process.exit(0);
 
 const staticSite = process.env.GITHUB_WORKFLOW === "Ghost Pages" || process.env.STATIC_EXPORT === "1";
