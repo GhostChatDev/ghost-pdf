@@ -107,7 +107,7 @@ export default function Home() {
     setError(""); setLoading(true); setChat([]);
     try {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdf.worker.min.mjs`;
       const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
       setPdf(doc); setPageNumber(1); setFileName(file.name);
     } catch (cause) {
@@ -116,8 +116,11 @@ export default function Home() {
     } finally { setLoading(false); event.target.value = ""; }
   }
 
+  const staticCopy = process.env.NEXT_PUBLIC_STATIC === "1";
+
   async function askGuide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (staticCopy) return;
     const prompt = question.trim();
     if (!prompt || asking) return;
     setChat((lines) => [...lines, { role: "user", text: prompt }]);
@@ -201,7 +204,7 @@ export default function Home() {
           {chat.map((line, index) => <article key={`${index}-${line.role}`} className={`message ${line.role}`}><span className="message-name">{line.role === "user" ? "You" : "Ghost guide"}</span><p>{line.text}</p></article>)}
           {asking && <div className="message assistant" role="status"><span className="message-name">Ghost guide</span><p>Thinking about your page…</p></div>}
         </div>
-        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={2000}/><div className="ask-bottom"><span className="sr-only">Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking}>{asking ? "Sending…" : <>Ask guide <strong className="price-tag">Free</strong> ↗</>}</button></div><p className="ask-note">Only this page's text and your question.</p><p className="ask-note" aria-live="polite">{DAILY_QUESTIONS} questions a day{remaining !== null ? ` · ${remaining} left today` : ""}. Resets at midnight UTC.</p></form>
+        <form className="ask-form" onSubmit={askGuide}><label htmlFor="question">Ask about your PDF</label><textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What can I help you understand?" rows={3} maxLength={2000}/><div className="ask-bottom"><span className="sr-only">Only your question and current page text are sent.</span><button className="button primary send" disabled={!question.trim() || asking || staticCopy}>{asking ? "Sending…" : <>Ask guide <strong className="price-tag">Free</strong> ↗</>}</button></div><p className="ask-note">Only this page's text and your question.</p><p className="ask-note" aria-live="polite">{DAILY_QUESTIONS} questions a day{remaining !== null ? ` · ${remaining} left today` : ""}. Resets at midnight UTC.</p>{staticCopy && <p className="ask-note" role="status">Ask guide is not available on this copy of Ghost PDF. Reading works; the guide needs the server version.</p>}</form>
         <div className="guide-disclaimer">The guide can make mistakes. Check important details against the original PDF.</div>
       </aside>}
     </div>
